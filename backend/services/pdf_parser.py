@@ -1,0 +1,67 @@
+import re
+
+import pymupdf
+
+MAX_PDF_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB limit (FR-1)
+MIN_EXTRACTED_TEXT_LENGTH = 100  # Minimum characters for text-selectable PDFs (FR-2)
+
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_HORIZONTAL_SPACE_RE = re.compile(r"[^\S\n]+")
+_EXCESS_NEWLINES_RE = re.compile(r"\n{3,}")
+
+
+class PDFParsingError(Exception):
+    """Raised when a PDF cannot be validated or parsed into usable text."""
+
+
+def _sanitize_text(raw_text: str) -> str:
+    """Normalize whitespace and strip non-printable control characters."""
+    text = raw_text.replace("\r\n", "\n").replace("\r", "\n")
+    text = _CONTROL_CHARS_RE.sub("", text)
+    lines = [_HORIZONTAL_SPACE_RE.sub(" ", line).strip() for line in text.split("\n")]
+    text = "\n".join(lines)
+    text = _EXCESS_NEWLINES_RE.sub("\n\n", text)
+    return text.strip()
+
+
+def extract_text_from_pdf(pdf_bytes: bytes) -> str:
+    """
+    Extract and sanitize text from an in-memory PDF byte buffer.
+
+    Never writes uploaded resume bytes to disk. Raises PDFParsingError if the
+    file is empty, exceeds the size limit, is corrupted/password-protected, or
+    appears to be a scanned/image-only PDF.
+    """
+    if not pdf_bytes:
+        raise PDFParsingError("The uploaded PDF file is empty.")
+
+    if len(pdf_bytes) > MAX_PDF_SIZE_BYTES:
+        raise PDFParsingError("PDF file exceeds the maximum allowed size of 5 MB.")
+
+    try:
+        doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+    except Exception as exc:
+        raise PDFParsingError(
+            "Invalid or corrupted PDF file. Please upload a valid PDF document."
+        ) from exc
+
+    with doc:
+        if doc.needs_pass or doc.is_encrypted:
+            raise PDFParsingError(
+                "This PDF is password-protected. Please remove the password and try again."
+            )
+
+        if doc.page_count == 0:
+            raise PDFParsingError("The uploaded PDF contains no pages.")
+
+        page_texts = [page.get_text("text") for page in doc]
+
+    cleaned_text = _sanitize_text("\n\n".join(page_texts))
+
+    if len(cleaned_text) < MIN_EXTRACTED_TEXT_LENGTH:
+        raise PDFParsingError(
+            "Unable to extract sufficient text from this PDF. It appears to be "
+            "empty or a scanned/image-only document. Please upload a text-selectable PDF."
+        )
+
+    return cleaned_text
