@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Building2,
   Check,
   Copy,
   Download,
@@ -29,7 +30,11 @@ import {
 
 export default function App() {
   const [resumeFile, setResumeFile] = useState(null);
+  const [analysisMode, setAnalysisMode] = useState("jd"); // "jd" | "company"
   const [jobDescription, setJobDescription] = useState("");
+  const [targetCompany, setTargetCompany] = useState("");
+  const [targetRole, setTargetRole] = useState("");
+  const [activeBenchmark, setActiveBenchmark] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [analysisResult, setAnalysisResult] = useState(null);
@@ -58,16 +63,36 @@ export default function App() {
     };
   }, []);
 
+  const isInputReady =
+    Boolean(resumeFile) &&
+    (analysisMode === "company"
+      ? targetCompany.trim().length >= 2 && targetRole.trim().length >= 2
+      : jobDescription.trim().length >= 50);
+
   const handleLoadSample = () => {
     const samplePdf = createSamplePdfFile();
     setResumeFile(samplePdf);
-    setJobDescription(SAMPLE_JOB_DESCRIPTION);
+    if (analysisMode === "company") {
+      setTargetCompany("IFS");
+      setTargetRole("AI Engineer Intern");
+    } else {
+      setJobDescription(SAMPLE_JOB_DESCRIPTION);
+    }
     setError(null);
   };
 
   const handleAnalyze = async () => {
-    if (!resumeFile || jobDescription.trim().length < 50) return;
+    if (!isInputReady) return;
 
+    const benchmarkSnapshot =
+      analysisMode === "company"
+        ? {
+            company: targetCompany.trim(),
+            role: targetRole.trim(),
+          }
+        : null;
+
+    setActiveBenchmark(benchmarkSnapshot);
     setIsLoading(true);
     setError(null);
     setAnalysisResult(null);
@@ -75,7 +100,10 @@ export default function App() {
     try {
       const data = await analyzeResume({
         resumeFile,
+        mode: analysisMode,
         jobDescription,
+        targetCompany,
+        targetRole,
       });
       setAnalysisResult(data);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -104,7 +132,11 @@ export default function App() {
 
   const handleCopySummary = async () => {
     if (!analysisResult) return;
-    const markdown = buildMarkdownReport(analysisResult, resumeFile?.name);
+    const markdown = buildMarkdownReport(
+      analysisResult,
+      resumeFile?.name,
+      activeBenchmark
+    );
     try {
       await navigator.clipboard.writeText(markdown);
     } catch {
@@ -121,7 +153,7 @@ export default function App() {
 
   const handleDownloadMarkdown = () => {
     if (!analysisResult) return;
-    downloadMarkdownReport(analysisResult, resumeFile?.name);
+    downloadMarkdownReport(analysisResult, resumeFile?.name, activeBenchmark);
   };
 
   return (
@@ -171,7 +203,7 @@ export default function App() {
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                {error.retryable && resumeFile && jobDescription.trim().length >= 50 && (
+                {error.retryable && isInputReady && (
                   <button
                     type="button"
                     onClick={handleAnalyze}
@@ -195,23 +227,37 @@ export default function App() {
           {/* Loading State */}
           {isLoading ? (
             <div className="py-6 sm:py-10">
-              <LoadingStepper filename={resumeFile?.name} />
+              <LoadingStepper
+                filename={resumeFile?.name}
+                benchmark={activeBenchmark}
+              />
             </div>
           ) : analysisResult ? (
             /* Results Dashboard */
             <div className="space-y-6">
               {/* Report Action Header */}
               <div className="animate-fade-in-up flex flex-col justify-between gap-4 rounded-2xl border border-zinc-800/90 bg-[#18181B]/90 p-5 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-3">
+                <div className="flex items-start gap-3 sm:items-center">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400">
                     <FileText className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
-                      ATS Analysis Report
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
+                        ATS Analysis Report
+                      </p>
+                      {activeBenchmark?.company && activeBenchmark?.role && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
+                          <Building2 className="h-3 w-3 text-indigo-400" />
+                          <span>
+                            Benchmark: {activeBenchmark.company} &bull;{" "}
+                            {activeBenchmark.role}
+                          </span>
+                        </span>
+                      )}
+                    </div>
                     <h1
-                      className="truncate text-base font-semibold text-zinc-100 sm:text-lg"
+                      className="mt-0.5 truncate text-base font-semibold text-zinc-100 sm:text-lg"
                       title={resumeFile?.name}
                     >
                       {resumeFile?.name || "Uploaded Resume.pdf"}
@@ -288,17 +334,26 @@ export default function App() {
                 </h1>
 
                 <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-zinc-400 sm:text-base">
-                  Upload your PDF resume and paste any job description to get an objective
-                  match score, missing keyword breakdown, recruiter red flags, and copy-ready
-                  STAR bullet rewrites.
+                  Upload your PDF resume and match it against a pasted Job Description or
+                  benchmark directly against a Target Company &amp; Role for an objective ATS
+                  score, keyword gaps, red flags, and STAR bullet rewrites.
                 </p>
               </section>
 
               <UploadPanel
                 resumeFile={resumeFile}
+                analysisMode={analysisMode}
                 jobDescription={jobDescription}
+                targetCompany={targetCompany}
+                targetRole={targetRole}
+                onModeChange={(mode) => {
+                  setAnalysisMode(mode);
+                  setError(null);
+                }}
                 onFileChange={setResumeFile}
                 onJobDescriptionChange={setJobDescription}
+                onTargetCompanyChange={setTargetCompany}
+                onTargetRoleChange={setTargetRole}
                 onLoadSample={handleLoadSample}
                 onAnalyze={handleAnalyze}
                 isLoading={isLoading}

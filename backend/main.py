@@ -22,6 +22,8 @@ from services.pdf_parser import (
 load_dotenv()
 
 MIN_JD_LENGTH = 50
+MIN_TARGET_FIELD_LENGTH = 2
+MAX_TARGET_FIELD_LENGTH = 120
 ALLOWED_PDF_CONTENT_TYPES = {
     "",
     "application/pdf",
@@ -60,10 +62,55 @@ def _validate_pdf_metadata(resume: UploadFile) -> None:
         )
 
 
+def _validate_analysis_target(
+    job_description: str | None,
+    target_company: str | None,
+    target_role: str | None,
+) -> tuple[str | None, str | None, str | None]:
+    cleaned_jd = (job_description or "").strip()
+    cleaned_company = (target_company or "").strip()
+    cleaned_role = (target_role or "").strip()
+
+    if cleaned_jd:
+        if len(cleaned_jd) < MIN_JD_LENGTH:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Job description must be at least {MIN_JD_LENGTH} characters long.",
+            )
+        return cleaned_jd, None, None
+
+    if cleaned_company and cleaned_role:
+        if (
+            len(cleaned_company) < MIN_TARGET_FIELD_LENGTH
+            or len(cleaned_role) < MIN_TARGET_FIELD_LENGTH
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Target company and target role must each be at least 2 characters long.",
+            )
+        if (
+            len(cleaned_company) > MAX_TARGET_FIELD_LENGTH
+            or len(cleaned_role) > MAX_TARGET_FIELD_LENGTH
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Target company and target role must be under {MAX_TARGET_FIELD_LENGTH} characters.",
+            )
+        return None, cleaned_company, cleaned_role
+
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail=(
+            f"Please provide either a job description (at least {MIN_JD_LENGTH} characters) "
+            "or both a target company and target role."
+        ),
+    )
+
+
 app = FastAPI(
     title="CVLens API",
     description="Privacy-first, AI-powered ATS resume and job description matcher.",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 app.add_middleware(
@@ -84,19 +131,30 @@ async def health_check() -> HealthResponse:
 @app.post("/api/analyze", response_model=AnalysisResponse, tags=["Analysis"])
 async def analyze_resume_endpoint(
     resume: UploadFile = File(..., description="Candidate resume PDF (max 5 MB)."),
-    job_description: str = Form(..., description="Target job description (min 50 characters)."),
+    job_description: str | None = Form(
+        default=None,
+        description="Target job description (min 50 characters). Required unless target_company and target_role are provided.",
+    ),
+    target_company: str | None = Form(
+        default=None,
+        description="Target company name when benchmarking without a job description.",
+    ),
+    target_role: str | None = Form(
+        default=None,
+        description="Target role title when benchmarking without a job description.",
+    ),
 ) -> AnalysisResponse:
     """
     Extract text from an uploaded PDF resume strictly in memory and analyze it
-    against the provided job description using Google Gemini.
+    using Google Gemini against either a pasted Job Description or a Target
+    Company & Role benchmark.
     """
     try:
-        cleaned_jd = job_description.strip()
-        if len(cleaned_jd) < MIN_JD_LENGTH:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Job description must be at least {MIN_JD_LENGTH} characters long.",
-            )
+        cleaned_jd, cleaned_company, cleaned_role = _validate_analysis_target(
+            job_description=job_description,
+            target_company=target_company,
+            target_role=target_role,
+        )
 
         _validate_pdf_metadata(resume)
 
@@ -125,6 +183,8 @@ async def analyze_resume_endpoint(
             return await analyze_resume(
                 resume_text=resume_text,
                 job_description=cleaned_jd,
+                target_company=cleaned_company,
+                target_role=cleaned_role,
             )
         except GeminiConfigurationError as exc:
             raise HTTPException(

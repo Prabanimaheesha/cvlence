@@ -52,7 +52,7 @@ function mapHttpError(status, detail) {
   if (status === 400 || status === 422) {
     return new ApiError(
       detail ||
-        "We could not process this input. Please check that your PDF is text-selectable and your job description is at least 50 characters.",
+        "We could not process this input. Please check that your PDF is text-selectable and provide either a job description (min 50 characters) or a target company and role.",
       { status, code: "validation", retryable: false }
     );
   }
@@ -80,17 +80,33 @@ function mapHttpError(status, detail) {
 }
 
 /**
- * Send a PDF resume and target job description to the FastAPI backend.
+ * Send a PDF resume along with either a job description or a target company & role
+ * to the FastAPI backend.
  *
  * @param {object} params
  * @param {File} params.resumeFile
- * @param {string} params.jobDescription
+ * @param {"jd"|"company"} [params.mode="jd"]
+ * @param {string} [params.jobDescription=""]
+ * @param {string} [params.targetCompany=""]
+ * @param {string} [params.targetRole=""]
  * @returns {Promise<object>} Structured ATS analysis payload
  */
-export async function analyzeResume({ resumeFile, jobDescription }) {
+export async function analyzeResume({
+  resumeFile,
+  mode = "jd",
+  jobDescription = "",
+  targetCompany = "",
+  targetRole = "",
+}) {
   const formData = new FormData();
   formData.append("resume", resumeFile);
-  formData.append("job_description", jobDescription.trim());
+
+  if (mode === "company") {
+    formData.append("target_company", targetCompany.trim());
+    formData.append("target_role", targetRole.trim());
+  } else {
+    formData.append("job_description", jobDescription.trim());
+  }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);

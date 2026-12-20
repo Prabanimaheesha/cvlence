@@ -1,27 +1,32 @@
 import { useEffect, useState } from "react";
-import { Check, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { Building2, Check, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 
-const LOADING_STEPS = [
-  {
-    label: "Extracting resume text in memory",
-    detail: "Parsing PDF structure strictly in RAM with zero disk storage",
-  },
-  {
-    label: "Scanning job description keywords",
-    detail: "Cross-referencing technical stack, soft skills, and domain terms",
-  },
-  {
-    label: "Scoring ATS alignment & recruiter signals",
-    detail: "Evaluating experience impact, formatting, and potential red flags",
-  },
-  {
-    label: "Generating STAR-method bullet rewrites",
-    detail: "Crafting high-impact rewrites tailored to this specific role",
-  },
-];
-
-export default function LoadingStepper({ filename }) {
+export default function LoadingStepper({ filename, benchmark = null }) {
   const [activeStep, setActiveStep] = useState(0);
+
+  const steps = [
+    {
+      label: "Extracting resume text in memory",
+      detail: "Parsing PDF structure strictly in RAM with zero disk storage",
+    },
+    benchmark?.company
+      ? {
+          label: `Benchmarking against ${benchmark.company} ATS criteria`,
+          detail: `Mapping ${benchmark.company}'s typical tech stack & expectations for ${benchmark.role}`,
+        }
+      : {
+          label: "Scanning job description keywords",
+          detail: "Cross-referencing technical stack, soft skills, and domain terms",
+        },
+    {
+      label: "Scoring ATS alignment & recruiter signals",
+      detail: "Evaluating experience impact, formatting, and potential red flags",
+    },
+    {
+      label: "Generating STAR-method bullet rewrites",
+      detail: "Crafting high-impact rewrites tailored to this specific target",
+    },
+  ];
 
   useEffect(() => {
     const timers = [
@@ -33,18 +38,30 @@ export default function LoadingStepper({ filename }) {
     return () => timers.forEach(clearTimeout);
   }, []);
 
-  const progressPercent = Math.min(((activeStep + 1) / LOADING_STEPS.length) * 92, 94);
+  const progressPercent = Math.min(((activeStep + 1) / steps.length) * 92, 94);
 
   return (
     <div className="animate-fade-in-up mx-auto max-w-2xl rounded-2xl border border-zinc-800/90 bg-[#18181B]/95 p-6 shadow-2xl shadow-black/40 sm:p-8">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-300">
-            <Sparkles className="h-3 w-3 text-indigo-400" />
-            AI Analysis in Progress
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-300">
+              <Sparkles className="h-3 w-3 text-indigo-400" />
+              AI Analysis in Progress
+            </div>
+            {benchmark?.company && benchmark?.role && (
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700/80 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300">
+                <Building2 className="h-3 w-3 text-indigo-400" />
+                <span>
+                  {benchmark.company} &bull; {benchmark.role}
+                </span>
+              </div>
+            )}
           </div>
           <h2 className="mt-3 text-xl font-semibold tracking-tight text-zinc-100">
-            Analyzing your resume fit...
+            {benchmark?.company
+              ? `Benchmarking for ${benchmark.company}...`
+              : "Analyzing your resume fit..."}
           </h2>
           {filename && (
             <p className="mt-1 font-mono text-xs text-zinc-400">{filename}</p>
@@ -68,7 +85,7 @@ export default function LoadingStepper({ filename }) {
 
       {/* Multi-step checklist */}
       <ol className="mt-6 space-y-3">
-        {LOADING_STEPS.map((step, index) => {
+        {steps.map((step, index) => {
           const isCompleted = index < activeStep;
           const isCurrent = index === activeStep;
 

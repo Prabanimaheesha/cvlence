@@ -1,7 +1,11 @@
 /**
  * Format a structured CVLens analysis payload into a clean Markdown report.
  */
-export function buildMarkdownReport(analysis, filename = "Resume.pdf") {
+export function buildMarkdownReport(
+  analysis,
+  filename = "Resume.pdf",
+  benchmark = null
+) {
   const {
     overall_score: overallScore = 0,
     verdict = "",
@@ -18,6 +22,9 @@ export function buildMarkdownReport(analysis, filename = "Resume.pdf") {
     "# CVLens ATS Analysis Report",
     "",
     `- **Resume:** ${filename}`,
+    ...(benchmark?.company && benchmark?.role
+      ? [`- **Benchmark:** ${benchmark.company} • ${benchmark.role}`]
+      : []),
     `- **Overall ATS Match Score:** **${overallScore}%**`,
     "",
     "## Executive Verdict",
@@ -66,8 +73,12 @@ export function buildMarkdownReport(analysis, filename = "Resume.pdf") {
   return lines.join("\n");
 }
 
-export function downloadMarkdownReport(analysis, filename = "Resume.pdf") {
-  const markdown = buildMarkdownReport(analysis, filename);
+export function downloadMarkdownReport(
+  analysis,
+  filename = "Resume.pdf",
+  benchmark = null
+) {
+  const markdown = buildMarkdownReport(analysis, filename, benchmark);
   const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const safeStem = filename.replace(/\.pdf$/i, "").replace(/[^a-z0-9_-]+/gi, "_");
