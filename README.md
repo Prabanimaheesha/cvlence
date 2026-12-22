@@ -17,6 +17,13 @@
 </p>
 
 <p>
+  <a href="https://cvlence.vercel.app">
+    <img src="https://img.shields.io/badge/Live_Demo-cvlence.vercel.app-6366F1?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo — https://cvlence.vercel.app" />
+  </a>
+</p>
+
+<p>
+  <a href="https://cvlence.vercel.app"><strong>Live Demo</strong></a> &bull;
   <a href="#visual-product-walkthrough">Showcase</a> &bull;
   <a href="#key-features">Features</a> &bull;
   <a href="#system-architecture">Architecture</a> &bull;
@@ -68,14 +75,14 @@ Landing software engineering, AI, QA, or project management interviews often com
 - **Recruiter Red Flags & Quick Wins (`RedFlagsList`)** — Concrete, severity-sorted (`High`, `Medium`, `Tip`) checks covering quantifiable impact, tooling gaps, links, and formatting—backed by dynamic current-date injection so recent/ongoing project dates are evaluated accurately.
 - **One-Click Copy & Markdown (`.md`) Export** — Copy the full structured ATS report to clipboard or download a clean `.md` summary file with one click.
 - **Built-In Sample Mode** — Includes an in-memory JavaScript PDF generator (`Try Sample CV & JD` / `Try Sample CV & Benchmark`) so reviewers can test the complete upload, parsing, and AI pipeline immediately.
-- **Stateless In-Memory Privacy** — Uploaded PDFs are validated and parsed strictly in RAM with PyMuPDF—never written to disk or stored in any database.
+- **Stateless In-Memory Privacy** — Uploaded PDFs are validated and parsed strictly in RAM with lightweight pure-Python `pypdf`—never written to disk or stored in any database.
 
 ---
 
 ## Visual Product Walkthrough
 
 ### 1. Landing & Paste Job Description Mode
-Upload a text-selectable PDF (drag-and-drop or file picker with 5 MB validation), paste any Job Description, or launch an instant demo with **Try Sample CV & JD**.
+Upload a text-selectable PDF (drag-and-drop or file picker with 4 MB validation), paste any Job Description, or launch an instant demo with **Try Sample CV & JD**.
 
 <img
   src="./docs/screenshots/Gemini_Generated_Image_4b6bc080c221d8da.jpeg"
@@ -134,9 +141,9 @@ Transforms weak resume bullets into copy-ready STAR statements with highlighted 
 
 ```mermaid
 flowchart TD
-    A["User Input<br/>PDF Resume (<= 5 MB) + JD or Target Company & Role"] --> B["React 19 + Vite Frontend<br/>UploadPanel & api.js (multipart/form-data)"]
-    B --> C["FastAPI Backend<br/>POST /api/analyze (CORS + Dual-Mode Validation)"]
-    C --> D["In-Memory PDF Parser<br/>PyMuPDF (RAM-only extraction & scanned PDF guard)"]
+    A["User Input<br/>PDF Resume (<= 4 MB) + JD or Target Company & Role"] --> B["React 19 + Vite Frontend<br/>UploadPanel & api.js (Same-Origin /api/analyze)"]
+    B --> C["Vercel Unified Routing (vercel.json)<br/>FastAPI Serverless Function (api/index.py -> backend/main.py)"]
+    C --> D["In-Memory PDF Parser<br/>pypdf (RAM-only extraction & scanned PDF guard)"]
     D --> E["Gemini AI Analyzer<br/>google-genai SDK (gemini-3.5-flash-lite + live date context)"]
     E --> F["Pydantic Schema Validation<br/>AnalysisResponse (Guaranteed Structured JSON)"]
     F --> G["Dark-Mode ATS Report UI<br/>ScoreCard, KeywordGap, BulletRewriter, RedFlagsList & .md Export"]
@@ -150,8 +157,9 @@ flowchart TD
 | --- | --- | --- |
 | **Frontend** | React 19, Vite 6, Lucide React | Responsive SPA, fast HMR & builds, crisp vector iconography |
 | **Styling & UI** | Tailwind CSS 4 (`@tailwindcss/vite`), Inter, JetBrains Mono | Obsidian dark-mode design (`#09090B` / `#18181B`), cursor spotlight glow |
-| **Backend** | Python 3.10+, FastAPI, Uvicorn, Pydantic v2, `python-multipart`, `python-dotenv` | Async REST API, strict request/response validation, CORS & env config |
-| **AI & Parsing** | Google Gemini API (`google-genai`, default `gemini-3.5-flash-lite`), PyMuPDF (`pymupdf`) | Structured JSON output (`response_schema`), fast in-memory PDF text extraction |
+| **Backend** | Python 3.10+, FastAPI, Uvicorn (local dev), Pydantic v2, `python-multipart`, `python-dotenv` | Async REST API, strict request/response validation, CORS & env config |
+| **AI & Parsing** | Google Gemini API (`google-genai`, default `gemini-3.5-flash-lite`), `pypdf` | Structured JSON output (`response_schema`), lightweight in-memory PDF extraction |
+| **Deployment** | Vercel (Static SPA + Python Serverless Functions) | Unified single-project hosting at [cvlence.vercel.app](https://cvlence.vercel.app) |
 
 ---
 
@@ -162,22 +170,26 @@ cvlence/
 ├── .gitignore
 ├── README.md
 ├── cvlence.md                        # Software Requirements Specification (SRS)
+├── requirements.txt                  # Slim Vercel serverless runtime dependencies
+├── vercel.json                       # Unified SPA + FastAPI serverless rewrites & limits
+├── api/
+│   └── index.py                      # Vercel Python Serverless entrypoint exporting FastAPI app
 ├── backend/
 │   ├── .env.example                  # Environment variable template
-│   ├── main.py                       # FastAPI app, CORS, /api/health & /api/analyze
-│   ├── requirements.txt              # Python dependencies
+│   ├── main.py                       # FastAPI app, CORS, /health, /api/health & /api/analyze
+│   ├── requirements.txt              # Local backend dependencies (includes uvicorn)
 │   ├── schemas.py                    # Pydantic v2 models (AnalysisResponse, HealthResponse)
 │   └── services/
 │       ├── __init__.py
 │       ├── gemini_analyzer.py        # Dual-mode Gemini Structured Output engine
-│       └── pdf_parser.py             # In-memory PyMuPDF extraction & validation
+│       └── pdf_parser.py             # In-memory pypdf extraction & validation
 ├── docs/
 │   └── screenshots/                  # Application UI walkthrough screenshots
 └── frontend/
-    ├── .env.example                  # Frontend API base URL template
+    ├── .env.example                  # Optional frontend API base URL override
     ├── index.html
     ├── package.json
-    ├── vite.config.js
+    ├── vite.config.js                # React/Tailwind plugins + local /api dev proxy
     └── src/
         ├── App.jsx                   # Main workflow, spotlight effect, export actions
         ├── index.css                 # Tailwind v4 theme, animations & spotlight styles
@@ -191,7 +203,7 @@ cvlence/
         │   ├── ScoreCard.jsx         # Animated circular ATS ring + 3 sub-score bars
         │   └── UploadPanel.jsx       # PDF dropzone + segmented JD / Company-Role tabs
         ├── services/
-        │   └── api.js                # Fetch client with timeout & typed ApiError mapping
+        │   └── api.js                # Relative /api client with timeout & typed ApiError mapping
         └── utils/
             ├── exportReport.js       # Clipboard summary & Markdown (.md) exporter
             └── sampleData.js         # Pure-JS in-memory sample PDF & JD generator
@@ -203,15 +215,15 @@ cvlence/
 
 | Method & Endpoint | Content-Type | Request Fields / Parameters | Success Response |
 | --- | --- | --- | --- |
-| `GET /api/health` | — | None | `200 OK` — `{"status": "ok", "service": "CVLens API"}` |
-| `POST /api/analyze` | `multipart/form-data` | `resume` (PDF file, required, max 5 MB) + **either** `job_description` (min 50 chars) **or** both `target_company` & `target_role` (2–120 chars each) | `200 OK` — Structured `AnalysisResponse` JSON |
+| `GET /health` & `GET /api/health` | — | None | `200 OK` — `{"status": "ok", "service": "CVLens API"}` |
+| `POST /api/analyze` | `multipart/form-data` | `resume` (PDF file, required, max 4 MB) + **either** `job_description` (min 50 chars) **or** both `target_company` & `target_role` (2–120 chars each) | `200 OK` — Structured `AnalysisResponse` JSON |
 
 ### Validation & Error Status Codes
 
 | Status | Cause |
 | --- | --- |
 | `400 Bad Request` | Non-PDF file uploaded or empty file buffer |
-| `413 Content Too Large` | Uploaded PDF exceeds the 5 MB in-memory limit |
+| `413 Content Too Large` | Uploaded PDF exceeds the 4 MB in-memory limit |
 | `422 Unprocessable Content` | Scanned/image-only PDF (`< 100` extracted characters), corrupted/encrypted PDF, JD `< 50` chars, or missing target company/role |
 | `429 Too Many Requests` | Gemini API rate limit / quota reached |
 | `502 Bad Gateway` | Upstream Gemini API or structured schema validation failure |
@@ -321,7 +333,7 @@ npm install
 npm run dev
 ```
 
-> Optionally copy `frontend/.env.example` to `frontend/.env` if your backend runs on a custom URL (`VITE_API_BASE_URL` defaults to `http://127.0.0.1:8000`).
+> The frontend uses relative `/api/...` routes by default (proxied to `http://127.0.0.1:8000` by Vite locally and served same-origin on Vercel). Copy `frontend/.env.example` to `frontend/.env` only if you want to override `VITE_API_BASE_URL`.
 
 Open **`http://127.0.0.1:5173`** in your browser and click **Try Sample CV & JD** (or **Try Sample CV & Benchmark**) to run your first analysis!
 
@@ -330,17 +342,17 @@ Open **`http://127.0.0.1:5173`** in your browser and click **Try Sample CV & JD*
 ## Privacy & Security
 
 > [!NOTE]
-> **Zero-Retention Architecture:** CVLens is completely stateless and uses **no database or file storage**. Uploaded PDFs are read with a strict 5 MB in-memory cap (`resume.read(MAX_PDF_SIZE_BYTES + 1)`), parsed directly from RAM via `pymupdf.open(stream=pdf_bytes, filetype="pdf")`, and discarded as soon as the request completes. API secrets are isolated in gitignored `.env` files, CORS is restricted to configured frontend origins, and resume/JD payloads are delimited against prompt injection.
+> **Zero-Retention Architecture:** CVLens is completely stateless and uses **no database or file storage**. Uploaded PDFs are read with a strict 4 MB in-memory cap (`resume.read(MAX_PDF_SIZE_BYTES + 1)`), parsed directly from RAM via `pypdf.PdfReader(io.BytesIO(pdf_bytes))`, and discarded as soon as the request completes. API secrets are isolated in gitignored `.env` files (and Vercel Environment Variables in production), CORS is restricted to configured frontend origins, and resume/JD payloads are delimited against prompt injection.
 
 ---
 
 ## Roadmap
 
-- [x] **Phase 1:** Core FastAPI backend, Pydantic v2 response schemas, and in-memory PyMuPDF parser
+- [x] **Phase 1:** Core FastAPI backend, Pydantic v2 response schemas, and in-memory PDF parser
 - [x] **Phase 2:** Google Gemini Structured JSON Output engine (`POST /api/analyze`) with resilient error handling
 - [x] **Phase 3:** Dark-mode React + Vite + Tailwind CSS v4 frontend, animated ATS score ring, keyword gaps, STAR rewriter, red flags, and Markdown export
 - [x] **Phase 4:** Dual-mode **Target Company & Role** benchmarking with company/role presets and dynamic current-date prompt awareness
-- [ ] **Phase 5:** Live production deployment (Vercel frontend + free-tier backend hosting with production CORS)
+- [x] **Phase 5:** Live production deployment on Vercel (unified React/Vite frontend + FastAPI Python Serverless Functions) — [cvlence.vercel.app](https://cvlence.vercel.app)
 
 ---
 
