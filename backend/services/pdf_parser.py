@@ -2,7 +2,7 @@ import re
 
 import pymupdf
 
-MAX_PDF_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB limit (FR-1)
+MAX_PDF_SIZE_BYTES = 4 * 1024 * 1024  # 4 MB limit (safe under Vercel's 4.5 MB request cap)
 MIN_EXTRACTED_TEXT_LENGTH = 100  # Minimum characters for text-selectable PDFs (FR-2)
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -36,7 +36,7 @@ def extract_text_from_pdf(pdf_bytes: bytes) -> str:
         raise PDFParsingError("The uploaded PDF file is empty.")
 
     if len(pdf_bytes) > MAX_PDF_SIZE_BYTES:
-        raise PDFParsingError("PDF file exceeds the maximum allowed size of 5 MB.")
+        raise PDFParsingError("PDF file exceeds the maximum allowed size of 4 MB.")
 
     try:
         doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")

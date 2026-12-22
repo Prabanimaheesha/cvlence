@@ -122,6 +122,7 @@ app.add_middleware(
 )
 
 
+@app.get("/health", response_model=HealthResponse, tags=["Health"])
 @app.get("/api/health", response_model=HealthResponse, tags=["Health"])
 async def health_check() -> HealthResponse:
     """Health check endpoint for uptime monitoring and deployment readiness."""
@@ -130,7 +131,7 @@ async def health_check() -> HealthResponse:
 
 @app.post("/api/analyze", response_model=AnalysisResponse, tags=["Analysis"])
 async def analyze_resume_endpoint(
-    resume: UploadFile = File(..., description="Candidate resume PDF (max 5 MB)."),
+    resume: UploadFile = File(..., description="Candidate resume PDF (max 4 MB)."),
     job_description: str | None = Form(
         default=None,
         description="Target job description (min 50 characters). Required unless target_company and target_role are provided.",
@@ -158,7 +159,7 @@ async def analyze_resume_endpoint(
 
         _validate_pdf_metadata(resume)
 
-        # Read at most MAX_PDF_SIZE_BYTES + 1 bytes to enforce the 5 MB limit safely in memory.
+        # Read at most MAX_PDF_SIZE_BYTES + 1 bytes to enforce the 4 MB limit safely in memory.
         pdf_bytes = await resume.read(MAX_PDF_SIZE_BYTES + 1)
         if not pdf_bytes:
             raise HTTPException(
@@ -168,7 +169,7 @@ async def analyze_resume_endpoint(
         if len(pdf_bytes) > MAX_PDF_SIZE_BYTES:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                detail="PDF file exceeds the maximum allowed size of 5 MB.",
+                detail="PDF file exceeds the maximum allowed size of 4 MB.",
             )
 
         try:
