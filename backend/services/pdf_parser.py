@@ -1,6 +1,8 @@
+import io
 import re
 
-import pymupdf
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 MAX_PDF_SIZE_BYTES = 4 * 1024 * 1024  # 4 MB limit (safe under Vercel's 4.5 MB request cap)
 MIN_EXTRACTED_TEXT_LENGTH = 100  # Minimum characters for text-selectable PDFs (FR-2)
@@ -26,7 +28,7 @@ def _sanitize_text(raw_text: str) -> str:
 
 def extract_text_from_pdf(pdf_bytes: bytes) -> str:
     """
-    Extract and sanitize text from an in-memory PDF byte buffer.
+    Extract and sanitize text from an in-memory PDF byte buffer using pypdf.
 
     Never writes uploaded resume bytes to disk. Raises PDFParsingError if the
     file is empty, exceeds the size limit, is corrupted/password-protected, or
@@ -39,22 +41,33 @@ def extract_text_from_pdf(pdf_bytes: bytes) -> str:
         raise PDFParsingError("PDF file exceeds the maximum allowed size of 4 MB.")
 
     try:
-        doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
-    except Exception as exc:
+        reader = PdfReader(io.BytesIO(pdf_bytes), strict=False)
+    except (PdfReadError, Exception) as exc:
         raise PDFParsingError(
             "Invalid or corrupted PDF file. Please upload a valid PDF document."
         ) from exc
 
-    with doc:
-        if doc.needs_pass or doc.is_encrypted:
+    if reader.is_encrypted:
+        try:
+            decrypted = reader.decrypt("")
+        except Exception:
+            decrypted = 0
+        if not decrypted:
             raise PDFParsingError(
                 "This PDF is password-protected. Please remove the password and try again."
             )
 
-        if doc.page_count == 0:
+    try:
+        pages = reader.pages
+        if len(pages) == 0:
             raise PDFParsingError("The uploaded PDF contains no pages.")
-
-        page_texts = [page.get_text("text") for page in doc]
+        page_texts = [(page.extract_text() or "") for page in pages]
+    except PDFParsingError:
+        raise
+    except Exception as exc:
+        raise PDFParsingError(
+            "Unable to read content from this PDF. Please upload a valid, text-selectable PDF."
+        ) from exc
 
     cleaned_text = _sanitize_text("\n\n".join(page_texts))
 
