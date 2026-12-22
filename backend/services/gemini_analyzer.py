@@ -1,4 +1,5 @@
 import asyncio
+from datetime import date
 import logging
 import os
 
@@ -101,8 +102,23 @@ def _get_api_key() -> str:
     return api_key
 
 
-def _build_jd_prompt(resume_text: str, job_description: str) -> str:
+def _get_today_str() -> str:
+    return date.today().strftime("%B %d, %Y")
+
+
+def _with_date_context(system_prompt: str, today_str: str) -> str:
     return (
+        f"{system_prompt}\n"
+        f"Current Date Context:\n"
+        f"- Today's actual date is {today_str}. Use this exact date as the present when evaluating resume timelines.\n"
+        f"- Any experience, education, or project dates on or before {today_str} are past or current dates—NEVER flag them as future dates.\n"
+        f"- Only flag a date as a future date if it is strictly after {today_str} and not clearly labeled as an expected graduation or planned completion date.\n"
+    )
+
+
+def _build_jd_prompt(resume_text: str, job_description: str, today_str: str) -> str:
+    return (
+        f"Current Date: {today_str}\n"
         "Analyze the candidate resume against the target job description below.\n\n"
         f"<job_description>\n{job_description}\n</job_description>\n\n"
         f"<resume>\n{resume_text}\n</resume>"
@@ -110,9 +126,10 @@ def _build_jd_prompt(resume_text: str, job_description: str) -> str:
 
 
 def _build_company_role_prompt(
-    resume_text: str, target_company: str, target_role: str
+    resume_text: str, target_company: str, target_role: str, today_str: str
 ) -> str:
     return (
+        f"Current Date: {today_str}\n"
         "Benchmark the candidate resume below against the target company's known "
         "tech stack, engineering/delivery culture, and typical ATS keywords for "
         "the specified role.\n\n"
@@ -141,13 +158,15 @@ async def analyze_resume(
         os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
     )
 
+    today_str = _get_today_str()
+
     if job_description:
-        system_instruction = JD_SYSTEM_PROMPT
-        user_prompt = _build_jd_prompt(resume_text, job_description)
+        system_instruction = _with_date_context(JD_SYSTEM_PROMPT, today_str)
+        user_prompt = _build_jd_prompt(resume_text, job_description, today_str)
     elif target_company and target_role:
-        system_instruction = COMPANY_ROLE_SYSTEM_PROMPT
+        system_instruction = _with_date_context(COMPANY_ROLE_SYSTEM_PROMPT, today_str)
         user_prompt = _build_company_role_prompt(
-            resume_text, target_company, target_role
+            resume_text, target_company, target_role, today_str
         )
     else:
         raise ValueError(
