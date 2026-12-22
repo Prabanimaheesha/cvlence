@@ -1,5 +1,4 @@
-const RAW_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").trim();
 
 export const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, "");
 
@@ -44,7 +43,7 @@ function mapHttpError(status, detail) {
 
   if (status === 413) {
     return new ApiError(
-      detail || "Your PDF exceeds the 5 MB limit. Please upload a smaller file.",
+      detail || "Your PDF exceeds the 4 MB limit. Please upload a smaller file.",
       { status, code: "file_too_large", retryable: false }
     );
   }
@@ -137,8 +136,9 @@ export async function analyzeResume({
       );
     }
 
+    const targetLabel = API_BASE_URL || (typeof window !== "undefined" ? window.location.origin : "");
     throw new ApiError(
-      `Unable to reach the CVLens API at ${API_BASE_URL}. Make sure the backend server is running and try again.`,
+      `Unable to reach the CVLens API (${targetLabel}/api/analyze). Make sure the backend server is running and try again.`,
       { status: 0, code: "network", retryable: true }
     );
   } finally {

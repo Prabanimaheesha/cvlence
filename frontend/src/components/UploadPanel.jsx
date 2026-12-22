@@ -12,7 +12,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB (safe under Vercel's 4.5 MB request cap)
 const MIN_JD_CHARS = 50;
 const MIN_TARGET_CHARS = 2;
 
@@ -91,7 +91,7 @@ export default function UploadPanel({
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      setFileError("File exceeds the 5 MB limit. Please upload a smaller PDF.");
+      setFileError("File exceeds the 4 MB limit. Please upload a smaller PDF.");
       return;
     }
 
@@ -160,7 +160,7 @@ export default function UploadPanel({
               1. Resume PDF
             </label>
             <span className="font-mono text-[11px] text-zinc-500">
-              PDF only &middot; Max 5 MB
+              PDF only &middot; Max 4 MB
             </span>
           </div>
 
